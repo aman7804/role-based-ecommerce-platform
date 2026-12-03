@@ -1,27 +1,36 @@
-import { useEffect, useState } from "react";
+import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { AuthProvider, useAuth } from "./AuthContext";
+import AuthPage from "./AuthPage";
 
-function App() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/api/health`)
-      .then((res) => res.json())
-      .then(setData)
-      .catch((err) => setError(err.message));
-  }, []);
-
+function Home() {
+  const { user, logout } = useAuth();
   return (
     <div style={{ padding: 24 }}>
-      <h1>Health check</h1>
-      {error && <p>Error: {error}</p>}
-      {data ? (
-        <pre>{JSON.stringify(data, null, 2)}</pre>
+      <h1>E-Commerce</h1>
+      {user ? (
+        <>
+          <p>
+            Logged in as {user.name} ({user.role})
+          </p>
+          <button onClick={logout}>Logout</button>
+        </>
       ) : (
-        !error && <p>Loading...</p>
+        <Link to="/login">Login</Link>
       )}
     </div>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<AuthPage mode="login" />} />
+          <Route path="/register" element={<AuthPage mode="register" />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
