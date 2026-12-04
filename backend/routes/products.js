@@ -1,5 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
+const categories = require("../config/categories");
 const Product = require("../models/Product");
 const { authenticate, authorize } = require("../middleware/auth");
 const { parseImage, uploadToCloudinary } = require("../middleware/upload");
@@ -40,6 +41,8 @@ router.get("/", async (req, res) => {
   }
 });
 
+router.get("/categories", (req, res) => res.json(categories));
+
 // Public: single product
 router.get("/:id", async (req, res) => {
   try {
@@ -61,7 +64,7 @@ router.post("/", authenticate, authorize(...sellerRoles), parseImage, async (req
     const price = num(req.body.price);
     if (
       typeof name !== "string" || !name.trim() ||
-      typeof category !== "string" || !category.trim() ||
+      !categories.includes(category) ||
       price === null || price < 0
     ) {
       return res.status(400).json({ message: "Name, category and valid price required" });
@@ -74,7 +77,7 @@ router.post("/", authenticate, authorize(...sellerRoles), parseImage, async (req
       name: name.trim(),
       description: typeof description === "string" ? description : "",
       price,
-      category: category.trim(),
+      category,
       imageUrl,
       seller: req.user._id, // never taken from the request body
     });
@@ -99,7 +102,12 @@ router.put("/:id", authenticate, authorize(...sellerRoles), parseImage, async (r
     const { name, description, category } = req.body;
     if (typeof name === "string" && name.trim()) product.name = name.trim();
     if (typeof description === "string") product.description = description;
-    if (typeof category === "string" && category.trim()) product.category = category.trim();
+    if (category !== undefined) {
+        if (!categories.includes(category)) {
+            return res.status(400).json({ message: "Invalid category" });
+        }
+        product.category = category;
+    }
     if (req.body.price !== undefined) {
       const p = num(req.body.price);
       if (p === null || p < 0) {
