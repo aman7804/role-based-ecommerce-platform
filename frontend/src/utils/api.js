@@ -1,4 +1,4 @@
-const API = import.meta.env.VITE_API_URL;
+const API = import.meta.env.VITE_API_URL || "";
 
 export async function api(path, { method = "GET", body } = {}) {
   const headers = {};
@@ -13,7 +13,10 @@ export async function api(path, { method = "GET", body } = {}) {
     headers,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
   });
+
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Request failed");
+  if (!res.ok) {
+    throw new Error(data.message || `Request failed (${res.status})`);
+  }
   return data;
 }
