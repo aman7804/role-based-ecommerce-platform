@@ -1,0 +1,1 @@
+module.exports = ["Electronics", "Clothing", "Books", "Home", "Sports", "Beauty", "Toys", "Other"];
