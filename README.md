@@ -19,11 +19,9 @@ A full-stack role-based e-commerce web application built with **React**, **Node.
 
 ## Live URLs
 
-> Replace these placeholders after deploying to Render and Vercel:
-
-- **Live Frontend (Vercel):** `https://<your-vercel-app>.vercel.app`
-- **Live Backend (Render):** `https://<your-render-service>.onrender.com`
-- **Health Check:** `https://<your-render-service>.onrender.com/api/health`
+- **Live Frontend (Vercel):** `<add-your-vercel-url>`
+- **Live Backend (Render):** `<add-your-render-url>`
+- **Health Check:** `<add-your-render-url>/api/health`
 
 ---
 
@@ -99,13 +97,30 @@ npm run build
 
 ## Test Login Credentials
 
-Run `node backend/seed.js` (with `SEED_PASSWORD` set in `backend/.env`) to create or update the three role accounts:
+Run `node backend/seed.js` (with `SEED_PASSWORD=Demo@12345` in `backend/.env`) to create or update the three role accounts:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| **Admin** | `admin@example.com` | Value of `SEED_PASSWORD` |
-| **Sales Person** | `sales@example.com` | Value of `SEED_PASSWORD` |
-| **User** | `user@example.com` | Value of `SEED_PASSWORD` |
+| **Admin** | `admin@example.com` | `Demo@12345` |
+| **Sales Person** | `sales@example.com` | `Demo@12345` |
+| **User** | `user@example.com` | `Demo@12345` |
+
+---
+
+## API Endpoints & RBAC Overview
+
+| Area | Endpoint | Access |
+| --- | --- | --- |
+| **Health** | `GET /api/health` | Public |
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` | Public (`register`/`login`), Authenticated (`me`) |
+| **Users** | `GET /api/users`, `PATCH /api/users/:id/role` | `admin` only |
+| **Products** | `GET /api/products`, `GET /api/products/categories`, `GET /api/products/:id` | Public |
+| **Products (Write)** | `POST /api/products`, `PUT /api/products/:id`, `DELETE /api/products/:id` | `admin` (any), `salesperson` (own products only) |
+| **Wishlist** | `GET /api/wishlist`, `POST /api/wishlist/:productId`, `DELETE /api/wishlist/:productId` | `user` only |
+| **Cart** | `GET /api/cart`, `POST /api/cart`, `PUT /api/cart/:productId`, `DELETE /api/cart/:productId` | `user` only |
+| **Orders & Payments** | `POST /api/orders/checkout`, `POST /api/orders/verify`, `GET /api/orders/my` | `user` only |
+| **Seller Orders** | `GET /api/orders/sales` | `salesperson`, `admin` |
+| **Admin Orders & Stats** | `GET /api/orders`, `PATCH /api/orders/:id/status` | `admin` only |
 
 ---
 
@@ -146,21 +161,22 @@ Run `node backend/seed.js` (with `SEED_PASSWORD` set in `backend/.env`) to creat
 - **Checkout & Verification**: Clicking **Pay with Razorpay** in `Cart` calls `POST /api/orders/checkout` to get a server-priced Razorpay order ID, opens the Razorpay Test modal, and submits the payment ID + signature to `POST /api/orders/verify`. Only after HMAC verification succeeds does the backend create the `Order` and clear the `Cart`.
 
 ### 3. Challenges Faced & Solutions
-- **Preventing client-side price/role tampering**: Registration ignores any `role` field in the payload, product creation sets `seller` from `req.user._id`, and Razorpay checkout calculates order amounts solely from the database `Cart` and `Product` prices.
-- **Deleted products lingering in Cart/Wishlist**: Added null-filtering after `.populate()` in both `cart.js` and `wishlist.js` so removed catalog items never break totals or UI rendering.
-- **React 19 strict ESLint (`react-hooks/set-state-in-effect` & `react-refresh`)**: Separated shared contexts/hooks into `src/context/store.js`, derived buyer cart/wishlist state cleanly, and moved loading/object-URL state transitions into event handlers.
+- **Enforcing permissions on the backend, not just in the UI**: Added `authenticate` and `authorize(...roles)` middleware plus explicit seller ownership checks (`product.seller.equals(req.user._id)`) across product, cart, wishlist, order, and user-role routes so unauthorized requests fail with `401`/`403` even when called directly outside the frontend.
+- **Securing registration, product ownership, and payment totals**: Registration ignores any `role` sent in the request body, product creation derives `seller` from the verified JWT user, and Razorpay checkout calculates order totals strictly on the server before verifying the HMAC-SHA256 payment signature (`crypto.timingSafeEqual`) to prevent fake payment callbacks.
+- **Stale references when products are deleted**: Deleting a product left `null` entries in populated `Cart` and `Wishlist` documents; added filtering in `backend/routes/cart.js` and `backend/routes/wishlist.js` so removed items never break totals or rendering.
+- **React 19 ESLint rules (`set-state-in-effect` and `react-refresh`)**: Fixed lint errors during refactoring by separating context hooks into `frontend/src/context/store.js`, deriving non-buyer empty state instead of resetting state synchronously in `useEffect`, and managing object-URL previews and search loading state in event handlers.
 
-### 4. Known Limitations & Deployment Notes
-- **Razorpay Test Credentials**: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` must be populated in `backend/.env` (and Render environment variables) with your Razorpay Test Mode keys before live checkout can open the Razorpay modal.
-- **Deployment Steps**:
-  1. **Render (Backend)**: Connect the GitHub repo, set Root Directory to `backend`, Build Command `npm install`, Start Command `npm start` (or import `render.yaml`), and configure all backend environment variables.
-  2. **Vercel (Frontend)**: Import the GitHub repo with Root Directory `frontend` (`vercel.json` is already included for client-side routing), set `VITE_API_URL` to your Render backend URL, and update `FRONTEND_URL` on Render to your Vercel URL.
+### 4. Known Limitations
+- Cloudinary images aren't deleted when a product is deleted (`DELETE /api/products/:id` removes the MongoDB document without calling Cloudinary's destroy API).
+- There's no stock tracking (products do not track or decrement available inventory on checkout).
+- The JWT is stored in `localStorage` rather than an `HttpOnly` cookie.
+
+### 5. Deployment Notes
+- **Render (Backend)**: Connect the GitHub repo, set Root Directory to `backend`, Build Command `npm install`, Start Command `npm start` (or import `render.yaml`), and configure all backend environment variables.
+- **Vercel (Frontend)**: Import the GitHub repo with Root Directory `frontend` (`vercel.json` is already included for client-side routing), set `VITE_API_URL` to your Render backend URL, and update `FRONTEND_URL` on Render to your Vercel URL.
 
 ---
 
 ## Screenshots
 
-> Add screenshots of the live deployed application in `docs/screenshots/` before final submission:
-> 1. Product Catalog & Role-Based Navbar
-> 2. Cart & Razorpay Test Checkout
-> 3. Admin / Seller Dashboard
+![Product grid](docs/screenshots/grid.png)
